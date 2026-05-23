@@ -1,4 +1,4 @@
-export type SourceType = "url" | "pdf" | "docx" | "txt" | "prompt" | "notes";
+export type SourceType = "url" | "pdf" | "docx" | "txt" | "excel" | "ppt" | "prompt" | "notes";
 
 export type OutputTemplate =
   | "summary"

@@ -41,5 +41,14 @@ export const ACCEPTED_FILE_TYPES = {
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [
     ".docx",
   ],
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"],
+  "application/vnd.ms-excel": [".xls"],
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": [".pptx"],
+  "application/vnd.ms-powerpoint": [".ppt"],
   "text/plain": [".txt"],
 };
+
+export const MAX_UPLOAD_FILE_SIZE = 50 * 1024 * 1024;
+export const MAX_UPLOAD_FILE_SIZE_LABEL = "50MB";
+export const UPLOAD_ACCEPT = ".pdf,.docx,.txt,.xlsx,.xls,.pptx,.ppt";
+export const UPLOAD_FORMATS_LABEL = "PDF, DOCX, TXT, Excel, PPT";

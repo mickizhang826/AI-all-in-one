@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { FileText, Plus, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,15 @@ import { formatRelativeTime } from "@/lib/utils";
 import { OUTPUT_TEMPLATES } from "@/lib/constants";
 
 export default function DashboardPage() {
-  const recentDocs = useAppStore((s) => s.getRecentDocuments());
+  const [mounted, setMounted] = useState(false);
+  const documents = useAppStore((s) => s.documents);
+  const recentDocs = documents.slice(0, 6);
+
+  useEffect(() => setMounted(true), []);
+
+  if (!mounted) {
+    return <div className="min-h-[50vh] p-4 sm:p-6 lg:p-8" />;
+  }
 
   return (
     <div className="p-4 sm:p-6 lg:p-8">

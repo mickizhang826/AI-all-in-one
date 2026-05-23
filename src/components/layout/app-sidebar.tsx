@@ -28,14 +28,17 @@ export function AppSidebar() {
 
   return (
     <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-slate-200 lg:bg-white">
-      <div className="flex h-16 items-center gap-2 border-b border-slate-200 px-6">
+      <Link href="/dashboard" className="flex h-16 items-center gap-2 border-b border-slate-200 px-6">
         <Sparkles className="h-6 w-6 text-indigo-600" />
         <span className="text-lg font-bold text-slate-900">{APP_NAME}</span>
-      </div>
+      </Link>
       <nav className="flex flex-1 flex-col gap-1 p-4">
         {navItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href || pathname.startsWith(item.href + "/");
+          const isActive =
+            item.href === "/dashboard"
+              ? pathname === "/dashboard"
+              : pathname === item.href || pathname.startsWith(item.href + "/");
 
           if (item.disabled) {
             return (
@@ -72,27 +75,37 @@ export function AppSidebar() {
   );
 }
 
+export function MobileHeader() {
+  return (
+    <header suppressHydrationWarning className="sticky top-0 z-30 flex h-14 items-center border-b border-slate-200 bg-white px-4 lg:hidden">
+      <a href="/dashboard" className="font-semibold text-indigo-600 no-underline">
+        {APP_NAME}
+      </a>
+    </header>
+  );
+}
+
 export function MobileNav() {
   const pathname = usePathname();
 
   const mobileItems = [
-    { href: "/dashboard", label: "Home", icon: Home },
+    { href: "/dashboard", label: "Home", icon: Home, match: (path: string) => path === "/dashboard" },
     { href: "/dashboard/projects", label: "Projects", icon: FolderKanban, disabled: true },
-    { href: "/session/new", label: "New", icon: Plus, highlight: true },
-    { href: "/dashboard/docs", label: "Docs", icon: FileText },
-    { href: "/dashboard/settings", label: "Settings", icon: Settings },
+    { href: "/session/new", label: "New", icon: Plus, highlight: true, match: (path: string) => path.startsWith("/session") },
+    { href: "/dashboard/docs", label: "Docs", icon: FileText, match: (path: string) => path.startsWith("/dashboard/docs") },
+    { href: "/dashboard/settings", label: "Settings", icon: Settings, match: (path: string) => path.startsWith("/dashboard/settings") },
   ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 bg-white lg:hidden">
-      <div className="flex items-center justify-around px-2 py-2">
+    <nav className="fixed bottom-0 left-0 right-0 z-[100] border-t border-slate-200 bg-white shadow-[0_-4px_12px_rgba(0,0,0,0.06)] lg:hidden pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto grid max-w-lg grid-cols-5 items-end gap-1 px-3 pb-2 pt-2 pl-16 sm:pl-3">
         {mobileItems.map((item) => {
           const Icon = item.icon;
-          const isActive = pathname === item.href;
+          const isActive = !item.disabled && item.match?.(pathname);
 
           if (item.disabled) {
             return (
-              <div key={item.href} className="flex flex-col items-center gap-0.5 px-2 py-1 text-slate-300">
+              <div key={item.href} className="flex flex-col items-center gap-0.5 py-1 text-slate-300">
                 <Icon className="h-5 w-5" />
                 <span className="text-[10px]">{item.label}</span>
               </div>
@@ -100,19 +113,19 @@ export function MobileNav() {
           }
 
           return (
-            <Link
+            <a
               key={item.href}
               href={item.href}
               className={cn(
-                "flex flex-col items-center gap-0.5 px-3 py-1 rounded-lg transition-colors",
-                item.highlight && "bg-indigo-600 text-white -mt-4 shadow-lg px-4 py-2",
+                "relative z-10 flex min-h-[44px] min-w-[44px] flex-col items-center justify-center gap-0.5 rounded-lg transition-colors no-underline",
+                item.highlight && "bg-indigo-600 text-white -mt-4 shadow-lg px-2 py-2",
                 !item.highlight && isActive && "text-indigo-600",
                 !item.highlight && !isActive && "text-slate-500"
               )}
             >
               <Icon className={cn("h-5 w-5", item.highlight && "h-6 w-6")} />
               <span className="text-[10px] font-medium">{item.label}</span>
-            </Link>
+            </a>
           );
         })}
       </div>

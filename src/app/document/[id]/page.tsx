@@ -19,7 +19,7 @@ export default function DocumentPage() {
   const router = useRouter();
   const docId = params.id as string;
 
-  const document = useAppStore((s) => s.getDocument(docId));
+  const document = useAppStore((s) => s.documents.find((d) => d.id === docId));
   const updateDocument = useAppStore((s) => s.updateDocument);
   const currentSession = useAppStore((s) => s.currentSession);
 

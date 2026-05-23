@@ -70,6 +70,6 @@ export const useAppStore = create<AppState>()(
 
       getRecentDocuments: (limit = 6) => get().documents.slice(0, limit),
     }),
-    { name: "synthe-storage" }
+    { name: "synthe-storage", skipHydration: true }
   )
 );

@@ -18,7 +18,8 @@ import { Input, Label, Textarea } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useAppStore } from "@/lib/store";
-import { OUTPUT_TEMPLATES, PROCESSING_STEPS } from "@/lib/constants";
+import { OUTPUT_TEMPLATES, PROCESSING_STEPS, UPLOAD_ACCEPT, UPLOAD_FORMATS_LABEL, MAX_UPLOAD_FILE_SIZE_LABEL } from "@/lib/constants";
+import { getSourceTypeFromFilename, isFileWithinSizeLimit } from "@/lib/upload";
 import { estimateTokens } from "@/lib/utils";
 import type { OutputTemplate, Source, SourceType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -28,6 +29,8 @@ const SOURCE_TYPE_LABELS: Record<SourceType, string> = {
   pdf: "PDF",
   docx: "DOCX",
   txt: "TXT",
+  excel: "Excel",
+  ppt: "PPT",
   prompt: "Prompt",
   notes: "Notes",
 };
@@ -124,9 +127,19 @@ export default function NewSessionPage() {
     setError("");
 
     for (const file of Array.from(files)) {
+      const fileType = getSourceTypeFromFilename(file.name);
+      if (!fileType) {
+        setError(`Unsupported file format: ${file.name}`);
+        continue;
+      }
+
+      if (!isFileWithinSizeLimit(file.size)) {
+        setError(`"${file.name}" exceeds the ${MAX_UPLOAD_FILE_SIZE_LABEL} file size limit`);
+        continue;
+      }
+
       const id = uuidv4();
-      const ext = file.name.split(".").pop()?.toLowerCase();
-      const type: SourceType = ext === "pdf" ? "pdf" : ext === "docx" ? "docx" : "txt";
+      const type = fileType;
 
       addSource({
         id,
@@ -283,7 +296,8 @@ export default function NewSessionPage() {
             <CardContent className="flex flex-col items-center justify-center p-6 text-center">
               <FileUp className="h-8 w-8 text-indigo-600 mb-2" />
               <p className="text-sm font-medium">Upload Files</p>
-              <p className="text-xs text-slate-500">PDF, DOCX, TXT</p>
+              <p className="text-xs text-slate-500">{UPLOAD_FORMATS_LABEL}</p>
+              <p className="text-xs text-slate-400 mt-1">Max {MAX_UPLOAD_FILE_SIZE_LABEL} per file</p>
             </CardContent>
           </Card>
 
@@ -320,7 +334,7 @@ export default function NewSessionPage() {
         <input
           ref={fileInputRef}
           type="file"
-          accept=".pdf,.docx,.txt"
+          accept={UPLOAD_ACCEPT}
           multiple
           className="hidden"
           onChange={(e) => handleFileUpload(e.target.files)}

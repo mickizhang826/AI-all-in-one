@@ -1,9 +1,6 @@
 import OpenAI from "openai";
 import type { Citation, OutputTemplate, Source } from "./types";
-
-const openai = process.env.OPENAI_API_KEY
-  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-  : null;
+import { getAiClient, getModel, isMinimax } from "./ai-client";
 
 const TEMPLATE_PROMPTS: Record<OutputTemplate, string> = {
   summary:
@@ -59,13 +56,41 @@ function buildMockSynthesis(
   return { title: templateLabel, content, htmlContent, citations };
 }
 
+function stripThinkingTags(text: string): string {
+  return text
+    .replace(/<think>[\s\S]*?<\/redacted_thinking>/gi, "")
+    .replace(/[\s\S]*?<\/think>/gi, "")
+    .trim();
+}
+
+async function chatCompletion(
+  messages: OpenAI.Chat.ChatCompletionMessageParam[],
+  options?: { json?: boolean; temperature?: number }
+) {
+  const client = getAiClient();
+  if (!client) throw new Error("AI client not configured");
+
+  const defaultTemp = isMinimax() ? 1 : 0.7;
+
+  const response = await client.chat.completions.create({
+    model: getModel(),
+    messages,
+    temperature: options?.temperature ?? defaultTemp,
+    ...(options?.json ? { response_format: { type: "json_object" as const } } : {}),
+    ...(isMinimax() ? { extra_body: { reasoning_split: true } } : {}),
+  });
+
+  const raw = response.choices[0]?.message?.content || "";
+  return stripThinkingTags(raw);
+}
+
 export async function synthesizeDocument(
   sources: Source[],
   template: OutputTemplate,
   prompt: string,
   additionalInstructions?: string
 ) {
-  if (!openai) {
+  if (!getAiClient()) {
     return buildMockSynthesis(sources, template, additionalInstructions);
   }
 
@@ -87,16 +112,14 @@ Rules:
 
   const userPrompt = `${prompt ? `User prompt: ${prompt}\n\n` : ""}${additionalInstructions ? `Additional instructions: ${additionalInstructions}\n\n` : ""}Sources:\n${sourceContext}`;
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [
+  const content = await chatCompletion(
+    [
       { role: "system", content: systemPrompt },
       { role: "user", content: userPrompt },
     ],
-    temperature: 0.7,
-  });
+    { temperature: isMinimax() ? 1 : 0.7 }
+  );
 
-  const content = response.choices[0]?.message?.content || "";
   const title = content.match(/^#\s+(.+)/m)?.[1] || "Synthesized Document";
 
   const citations: Citation[] = sources.map((source, index) => ({
@@ -113,7 +136,7 @@ Rules:
 }
 
 export async function summarizeSource(source: Source) {
-  if (!openai) {
+  if (!getAiClient()) {
     return {
       summary: source.content.slice(0, 200),
       keyPoints: ["Key point extracted from source"],
@@ -122,24 +145,31 @@ export async function summarizeSource(source: Source) {
     };
   }
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [
-      {
-        role: "system",
-        content:
-          "Summarize the source. Return JSON with: summary (string), keyPoints (string[]), topics (string[]), keywords (string[])",
-      },
-      { role: "user", content: source.content.slice(0, 12000) },
-    ],
-    response_format: { type: "json_object" },
-    temperature: 0.3,
-  });
-
   try {
-    return JSON.parse(response.choices[0]?.message?.content || "{}");
+    const content = await chatCompletion(
+      [
+        {
+          role: "system",
+          content:
+            'Summarize the source. Return ONLY valid JSON with keys: summary (string), keyPoints (string[]), topics (string[]), keywords (string[])',
+        },
+        { role: "user", content: source.content.slice(0, 12000) },
+      ],
+      { json: true, temperature: isMinimax() ? 1 : 0.3 }
+    );
+    return JSON.parse(content);
   } catch {
-    return { summary: source.content.slice(0, 200), keyPoints: [], topics: [], keywords: [] };
+    const content = await chatCompletion(
+      [
+        {
+          role: "system",
+          content: "Summarize the source in 2-3 sentences.",
+        },
+        { role: "user", content: source.content.slice(0, 12000) },
+      ],
+      { temperature: isMinimax() ? 1 : 0.3 }
+    );
+    return { summary: content.slice(0, 300), keyPoints: [], topics: [], keywords: [] };
   }
 }
 
@@ -157,23 +187,22 @@ export async function rewriteText(
     continue: "Continue writing from where this text ends",
   };
 
-  if (!openai) {
+  if (!getAiClient()) {
     return `[${action}] ${text}`;
   }
 
-  const response = await openai.chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [
+  const result = await chatCompletion(
+    [
       {
         role: "system",
         content: `${actionPrompts[action] || actionPrompts.rewrite}. Return only the rewritten text.${context ? ` Context: ${context.slice(0, 2000)}` : ""}`,
       },
       { role: "user", content: text },
     ],
-    temperature: 0.7,
-  });
+    { temperature: isMinimax() ? 1 : 0.7 }
+  );
 
-  return response.choices[0]?.message?.content || text;
+  return result || text;
 }
 
 function markdownToHtml(markdown: string): string {
