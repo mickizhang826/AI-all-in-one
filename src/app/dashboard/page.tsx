@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { FileText, Plus, Sparkles } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAppStore } from "@/lib/store";
@@ -37,17 +37,6 @@ export default function DashboardPage() {
             </CardHeader>
           </Card>
         </Link>
-
-        <Card className="opacity-60 cursor-not-allowed">
-          <CardHeader>
-            <Sparkles className="h-8 w-8 text-slate-400" />
-            <CardTitle className="text-slate-500">
-              Create New Project
-              <span className="ml-2 text-xs bg-slate-100 px-2 py-0.5 rounded-full font-normal">Pro</span>
-            </CardTitle>
-            <CardDescription>Long-term research with AI memory (coming soon)</CardDescription>
-          </CardHeader>
-        </Card>
       </div>
 
       <section className="mb-8">
@@ -102,6 +91,12 @@ export default function DashboardPage() {
           </div>
         )}
       </section>
+
+      <p className="mt-10 text-center text-xs text-slate-400">
+        <Link href="/dashboard/help" className="hover:text-indigo-600 hover:underline">
+          使用帮助与常见问题
+        </Link>
+      </p>
     </div>
   );
 }

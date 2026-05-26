@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, Download, FileText, Loader2 } from "lucide-react";
+import { Copy, Download, FileCode, FileText, Loader2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,82 +11,51 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import type { Document as DocType } from "@/lib/types";
-import { saveAs } from "file-saver";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import {
+  exportCopyText,
+  exportDocx,
+  exportHtml,
+  exportMarkdown,
+  exportPdf,
+} from "@/lib/export-document";
 
 interface ExportMenuProps {
   document: DocType;
 }
 
+const EXPORT_OPTIONS = [
+  { id: "copy", label: "Copy to Clipboard", icon: Copy, group: "quick" },
+  { id: "markdown", label: "Markdown (.md)", icon: FileText, group: "document" },
+  { id: "html", label: "HTML (.html)", icon: FileCode, group: "document" },
+  { id: "docx", label: "Word (.docx)", icon: FileText, group: "document" },
+  { id: "pdf", label: "PDF (.pdf)", icon: FileText, group: "document" },
+] as const;
+
 export function ExportMenu({ document }: ExportMenuProps) {
   const [copied, setCopied] = useState(false);
   const [exporting, setExporting] = useState<string | null>(null);
 
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(document.content);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const handleExport = async (id: (typeof EXPORT_OPTIONS)[number]["id"]) => {
+    if (id === "copy") {
+      await navigator.clipboard.writeText(exportCopyText(document));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+      return;
+    }
 
-  const handleMarkdown = () => {
-    const blob = new Blob([document.content], { type: "text/markdown" });
-    saveAs(blob, `${document.title}.md`);
-  };
-
-  const handleDocx = async () => {
-    setExporting("docx");
+    setExporting(id);
     try {
-      const lines = document.content.split("\n");
-      const paragraphs = lines.map((line) => {
-        if (line.startsWith("# ")) {
-          return new Paragraph({ text: line.slice(2), heading: HeadingLevel.HEADING_1 });
-        }
-        if (line.startsWith("## ")) {
-          return new Paragraph({ text: line.slice(3), heading: HeadingLevel.HEADING_2 });
-        }
-        if (line.startsWith("### ")) {
-          return new Paragraph({ text: line.slice(4), heading: HeadingLevel.HEADING_3 });
-        }
-        if (line.startsWith("- ")) {
-          return new Paragraph({ text: line.slice(2), bullet: { level: 0 } });
-        }
-        return new Paragraph({ children: [new TextRun(line || " ")] });
-      });
-
-      const doc = new Document({
-        sections: [{ properties: {}, children: paragraphs }],
-      });
-
-      const blob = await Packer.toBlob(doc);
-      saveAs(blob, `${document.title}.docx`);
+      if (id === "markdown") exportMarkdown(document);
+      else if (id === "html") exportHtml(document);
+      else if (id === "docx") await exportDocx(document);
+      else if (id === "pdf") await exportPdf(document);
     } finally {
       setExporting(null);
     }
   };
 
-  const handlePdf = async () => {
-    setExporting("pdf");
-    try {
-      const html2pdf = (await import("html2pdf.js")).default;
-      const element = window.document.createElement("div");
-      element.innerHTML = document.htmlContent || document.content.replace(/\n/g, "<br>");
-      element.style.padding = "40px";
-      element.style.fontFamily = "Georgia, serif";
-      element.style.lineHeight = "1.6";
-
-      await html2pdf()
-        .set({
-          margin: 10,
-          filename: `${document.title}.pdf`,
-          html2canvas: { scale: 2 },
-          jsPDF: { unit: "mm", format: "a4" },
-        })
-        .from(element)
-        .save();
-    } finally {
-      setExporting(null);
-    }
-  };
+  const quickOptions = EXPORT_OPTIONS.filter((o) => o.group === "quick");
+  const docOptions = EXPORT_OPTIONS.filter((o) => o.group === "document");
 
   return (
     <Dialog>
@@ -96,27 +65,50 @@ export function ExportMenu({ document }: ExportMenuProps) {
           Export
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Export Document</DialogTitle>
         </DialogHeader>
-        <div className="grid gap-2">
-          <Button variant="outline" onClick={handleCopy} className="justify-start">
-            <Copy className="h-4 w-4" />
-            {copied ? "Copied!" : "Copy to Clipboard"}
-          </Button>
-          <Button variant="outline" onClick={handleMarkdown} className="justify-start">
-            <FileText className="h-4 w-4" />
-            Download Markdown
-          </Button>
-          <Button variant="outline" onClick={handleDocx} disabled={exporting === "docx"} className="justify-start">
-            {exporting === "docx" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-            Download DOCX
-          </Button>
-          <Button variant="outline" onClick={handlePdf} disabled={exporting === "pdf"} className="justify-start">
-            {exporting === "pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-            Download PDF
-          </Button>
+
+        <div className="space-y-4">
+          <section>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Quick</p>
+            <div className="grid gap-2">
+              {quickOptions.map(({ id, label, icon: Icon }) => (
+                <Button
+                  key={id}
+                  variant="outline"
+                  onClick={() => handleExport(id)}
+                  className="justify-start"
+                >
+                  <Icon className="h-4 w-4" />
+                  {id === "copy" && copied ? "Copied!" : label}
+                </Button>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Documents</p>
+            <div className="grid gap-2">
+              {docOptions.map(({ id, label, icon: Icon }) => (
+                <Button
+                  key={id}
+                  variant="outline"
+                  onClick={() => handleExport(id)}
+                  disabled={exporting === id}
+                  className="justify-start"
+                >
+                  {exporting === id ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Icon className="h-4 w-4" />
+                  )}
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </section>
         </div>
       </DialogContent>
     </Dialog>

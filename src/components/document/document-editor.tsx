@@ -3,7 +3,7 @@
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 interface DocumentEditorProps {
@@ -14,6 +14,8 @@ interface DocumentEditorProps {
 }
 
 export function DocumentEditor({ content, onChange, onSelectionChange, className }: DocumentEditorProps) {
+  const lastContentRef = useRef(content);
+
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -23,7 +25,8 @@ export function DocumentEditor({ content, onChange, onSelectionChange, className
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        class: "prose prose-slate max-w-none focus:outline-none min-h-[400px] px-1",
+        class:
+          "document-editor prose prose-slate max-w-none focus:outline-none min-h-[480px] px-1",
       },
     },
     onUpdate: ({ editor }) => {
@@ -43,18 +46,15 @@ export function DocumentEditor({ content, onChange, onSelectionChange, className
   });
 
   useEffect(() => {
-    if (editor && content && editor.isEmpty) {
-      editor.commands.setContent(content);
-    }
+    if (!editor || !content) return;
+    if (content === lastContentRef.current) return;
+    lastContentRef.current = content;
+    editor.commands.setContent(content, { emitUpdate: false });
   }, [editor, content]);
 
   return (
-    <div className={cn("rounded-lg border border-slate-200 bg-white p-4 sm:p-6", className)}>
+    <div className={cn("document-shell rounded-xl border border-slate-200 bg-white p-4 sm:p-8 shadow-sm", className)}>
       <EditorContent editor={editor} />
     </div>
   );
-}
-
-export function useDocumentEditor() {
-  return useEditor;
 }

@@ -1,4 +1,8 @@
 import OpenAI from "openai";
+import {
+  formatDocumentFromMarkdown,
+  sanitizeAiOutput,
+} from "./document-format";
 import type { Citation, OutputTemplate, Source } from "./types";
 import { getAiClient, getModel, isMinimax } from "./ai-client";
 
@@ -42,25 +46,10 @@ function buildMockSynthesis(
 
   const intro = `This ${templateLabel.toLowerCase()} synthesizes ${sources.length} source${sources.length > 1 ? "s" : ""} into a unified document.${additionalInstructions ? ` Focus: ${additionalInstructions}` : ""}`;
 
-  const content = `# ${templateLabel}\n\n${intro}\n\n## Key Insights\n\n${paragraphs.join("\n\n")}\n\n## Cross-Source Analysis\n\nBy combining multiple perspectives, we identify common themes and complementary insights across all provided materials. Each claim is grounded in the original sources with inline citations.`;
+  const rawContent = `# ${templateLabel}\n\n${intro}\n\n## Key Insights\n\n${paragraphs.join("\n\n")}\n\n## Cross-Source Analysis\n\nBy combining multiple perspectives, we identify common themes and complementary insights across all provided materials. Each claim is grounded in the original sources with inline citations.`;
 
-  const htmlContent = content
-    .split("\n\n")
-    .map((block) => {
-      if (block.startsWith("# ")) return `<h1>${block.slice(2)}</h1>`;
-      if (block.startsWith("## ")) return `<h2>${block.slice(3)}</h2>`;
-      return `<p>${block.replace(/\[(\d+)\]/g, '<sup class="citation-ref" data-cite="$1">[$1]</sup>')}</p>`;
-    })
-    .join("");
-
-  return { title: templateLabel, content, htmlContent, citations };
-}
-
-function stripThinkingTags(text: string): string {
-  return text
-    .replace(/<think>[\s\S]*?<\/redacted_thinking>/gi, "")
-    .replace(/[\s\S]*?<\/think>/gi, "")
-    .trim();
+  const formatted = formatDocumentFromMarkdown(rawContent, templateLabel, citations);
+  return { ...formatted, citations };
 }
 
 async function chatCompletion(
@@ -81,7 +70,7 @@ async function chatCompletion(
   });
 
   const raw = response.choices[0]?.message?.content || "";
-  return stripThinkingTags(raw);
+  return sanitizeAiOutput(raw);
 }
 
 export async function synthesizeDocument(
@@ -102,13 +91,21 @@ export async function synthesizeDocument(
     .join("\n\n---\n\n");
 
   const systemPrompt = `You are an expert knowledge synthesizer. ${TEMPLATE_PROMPTS[template]}
-  
-Rules:
-- Synthesize across ALL sources, don't just summarize each separately
+
+Output format (strict Markdown):
+- Start with a single # title, then one short overview paragraph
+- Use ## for each major section (3-5 sections recommended)
+- Use ### for subsections inside a section
+- Use bullet lists (- item) for key points; keep lists focused and scannable
+- Keep paragraphs short (2-4 sentences max)
 - Include inline citation markers like [1], [2] referencing source numbers
+
+Rules:
+- Synthesize across ALL sources — do not summarize each source separately
 - Identify connections, contrasts, and unified themes
-- Output in Markdown format
-- Be factual and grounded in the sources`;
+- Be factual and grounded in the sources
+- Do not wrap output in code fences
+- Do not include thinking or meta commentary`;
 
   const userPrompt = `${prompt ? `User prompt: ${prompt}\n\n` : ""}${additionalInstructions ? `Additional instructions: ${additionalInstructions}\n\n` : ""}Sources:\n${sourceContext}`;
 
@@ -130,9 +127,8 @@ Rules:
     sourceTitle: source.title,
   }));
 
-  const htmlContent = markdownToHtml(content);
-
-  return { title, content, htmlContent, citations };
+  const formatted = formatDocumentFromMarkdown(content, title, citations);
+  return { ...formatted, citations };
 }
 
 export async function summarizeSource(source: Source) {
@@ -203,28 +199,4 @@ export async function rewriteText(
   );
 
   return result || text;
-}
-
-function markdownToHtml(markdown: string): string {
-  return markdown
-    .split("\n\n")
-    .map((block) => {
-      if (block.startsWith("### "))
-        return `<h3>${inlineFormat(block.slice(4))}</h3>`;
-      if (block.startsWith("## "))
-        return `<h2>${inlineFormat(block.slice(3))}</h2>`;
-      if (block.startsWith("# "))
-        return `<h1>${inlineFormat(block.slice(2))}</h1>`;
-      if (block.startsWith("- "))
-        return `<ul>${block.split("\n").map((li) => `<li>${inlineFormat(li.slice(2))}</li>`).join("")}</ul>`;
-      return `<p>${inlineFormat(block)}</p>`;
-    })
-    .join("");
-}
-
-function inlineFormat(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*(.+?)\*/g, "<em>$1</em>")
-    .replace(/\[(\d+)\]/g, '<sup class="citation-ref" data-cite="$1">[$1]</sup>');
 }

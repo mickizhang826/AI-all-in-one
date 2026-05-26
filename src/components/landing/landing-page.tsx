@@ -123,7 +123,6 @@ export function LandingPage() {
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2 text-sm text-slate-600">
-                  <li>✓ Projects with AI memory</li>
                   <li>✓ Unlimited sources</li>
                   <li>✓ PDF & DOCX export</li>
                   <li>✓ Long context & history</li>

@@ -11,6 +11,7 @@ import { ExportMenu } from "@/components/document/export-menu";
 import { AiToolbar } from "@/components/document/ai-toolbar";
 import { CitationPanel } from "@/components/document/citation-panel";
 import { useAppStore } from "@/lib/store";
+import { htmlToMarkdown } from "@/lib/document-format";
 import { Badge } from "@/components/ui/badge";
 import { OUTPUT_TEMPLATES } from "@/lib/constants";
 
@@ -46,8 +47,11 @@ export default function DocumentPage() {
   const template = OUTPUT_TEMPLATES.find((t) => t.id === document.template);
   const sources = currentSession?.sources.filter((s) => document.sourceIds.includes(s.id)) || [];
 
-  const handleContentChange = (html: string, text: string) => {
-    updateDocument(docId, { htmlContent: html, content: text });
+  const handleContentChange = (html: string) => {
+    updateDocument(docId, {
+      htmlContent: html,
+      content: htmlToMarkdown(html),
+    });
   };
 
   const handleAiAction = async (action: string) => {
